@@ -1,11 +1,11 @@
 from fastapi import FastAPI, Depends
-from sqlalchemy import text
+from sqlalchemy import text, select
 from database.connection import engine, Base, get_db
 from database.models import DocumentChunk
 from sqlalchemy.ext.asyncio import AsyncSession
 import contextlib
 from pydantic import BaseModel
-from services.gemini_service import generate_embedding
+from services.gemini_service import generate_embedding, generate_query_embedding
 
 # ==========================================
 # Lifecycle Events (Startup & Shutdown)
@@ -102,5 +102,63 @@ async def ingest_document_chunk(request: DocumentIngestRequest, db: AsyncSession
         await db.rollback()
         return {
             "status": "error", 
+            "message": str(e)
+        }
+
+# ==========================================
+# Pydantic Schemas for Request Validation
+# ==========================================
+class VectorSearchRequest(BaseModel):
+    """
+    Schema for validating search query requests.
+    """
+    query: str
+    limit: int = 4
+
+# ==========================================
+# RAG Endpoints
+# ==========================================
+@app.post("/rag/search", tags=["RAG"])
+async def search_similar_chunks(request: VectorSearchRequest, db: AsyncSession = Depends(get_db)):
+    """
+    Converts a search query into a vector embedding and retrieves the most 
+    semantically similar text chunks from PostgreSQL using cosine distance.
+    """
+    try:
+        # 1. Generate the query embedding using the retrieval_query task type
+        query_vector = await generate_query_embedding(request.query)
+        
+        # 2. Query PostgreSQL using pgvector cosine_distance
+        distance_col = DocumentChunk.embedding.cosine_distance(query_vector).label("distance")
+        statement = (
+            select(DocumentChunk, distance_col)
+            .order_by(distance_col)
+            .limit(request.limit)
+        )
+        
+        result = await db.execute(statement)
+        rows = result.all()
+        
+        # 3. Format retrieved results and calculate similarity score (1 - distance)
+        results = [
+            {
+                "id": chunk.id,
+                "document_id": chunk.document_id,
+                "content": chunk.content,
+                "similarity_score": round(1.0 - float(distance), 4)
+            }
+            for chunk, distance in rows
+        ]
+        
+        return {
+            "status": "success",
+            "query": request.query,
+            "total_results": len(results),
+            "results": results
+        }
+        
+    except Exception as e:
+        return {
+            "status": "error",
             "message": str(e)
         }
