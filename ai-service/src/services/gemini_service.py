@@ -1,20 +1,13 @@
-import google.generativeai as genai
-
-# Import the centralized settings
+from google import genai
+from google.genai import types
 from src.core.config import settings
 
-# Fetch the API key from Pydantic settings
-GEMINI_API_KEY = settings.gemini_api_key
-
-if not GEMINI_API_KEY:
-    raise ValueError("CRITICAL: GEMINI_API_KEY environment variable is missing.")
-
-# Configure the Gemini SDK
-genai.configure(api_key=GEMINI_API_KEY)
+# Initialize the official Google GenAI Client
+client = genai.Client(api_key=settings.gemini_api_key)
 
 async def generate_embedding(text: str) -> list[float]:
     """
-    Generates a vector embedding for a given text using Google's embedding model.
+    Generates a vector embedding for a given text using Google's official genai SDK.
     
     Args:
         text (str): The text chunk to be vectorized.
@@ -22,22 +15,22 @@ async def generate_embedding(text: str) -> list[float]:
     Returns:
         list[float]: A list of floating-point numbers representing the vector.
     """
-    # 'text-embedding-004' is the recommended model for general text embeddings
-    model_name = 'models/text-embedding-004'
-    
-    # Generate the embedding with task type optimized for document retrieval
-    response = genai.embed_content(
-        model=model_name,
-        content=text,
-        task_type="retrieval_document"
+    response = client.models.embed_content(
+        model='text-embedding-004',
+        contents=text,
+        config=types.EmbedContentConfig(
+            task_type="RETRIEVAL_DOCUMENT"
+        )
     )
     
-    return response['embedding']
+    # Extract floating-point vector values from response
+    return response.embeddings[0].values
+
 
 async def generate_query_embedding(text: str) -> list[float]:
     """
-    Generates a vector embedding for a user search query using Google's embedding model.
-    Task type is set to 'retrieval_query' for optimal semantic matching against stored documents.
+    Generates a vector embedding for a user search query using Google's official genai SDK.
+    Task type is set to 'RETRIEVAL_QUERY' for optimal semantic matching.
     
     Args:
         text (str): The search query text.
@@ -45,20 +38,21 @@ async def generate_query_embedding(text: str) -> list[float]:
     Returns:
         list[float]: A list of floating-point numbers representing the query vector.
     """
-    model_name = 'models/text-embedding-004'
-    
-    response = genai.embed_content(
-        model=model_name,
-        content=text,
-        task_type="retrieval_query"
+    response = client.models.embed_content(
+        model='text-embedding-004',
+        contents=text,
+        config=types.EmbedContentConfig(
+            task_type="RETRIEVAL_QUERY"
+        )
     )
     
-    return response['embedding']
+    return response.embeddings[0].values
+
 
 async def generate_rag_response(query: str, context: list[str]) -> str:
     """
     Generates an answer to the user's query strictly based on the provided context
-    using the Gemini 3.1 Flash-Lite text generation model.
+    using the Gemini 3.1 Flash-Lite model via the official genai SDK.
     
     Args:
         query (str): The user's original question.
@@ -67,14 +61,8 @@ async def generate_rag_response(query: str, context: list[str]) -> str:
     Returns:
         str: The generated response.
     """
-    # 1. Select the updated text generation model
-    # 'gemini-3.1-flash-lite' is highly optimized for fast, cost-effective RAG workflows
-    model = genai.GenerativeModel('gemini-3.1-flash-lite')
-    
-    # 2. Combine all context chunks into a single string
     formatted_context = "\n\n--- DOCUMENT FRAGMENT ---\n\n".join(context)
     
-    # 3. Construct the RAG prompt
     prompt = f"""
     You are a helpful and precise document assistant. 
     Your task is to answer the user's question based strictly on the provided context documents.
@@ -93,6 +81,9 @@ async def generate_rag_response(query: str, context: list[str]) -> str:
     YOUR ANSWER:
     """
     
-    # 4. Generate the response
-    response = model.generate_content(prompt)
+    response = client.models.generate_content(
+        model='gemini-3.1-flash-lite',
+        contents=prompt,
+    )
+    
     return response.text
