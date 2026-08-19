@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database with pgvector extension
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: rag_database
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "${POSTGRES_PORT}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  # Python AI Service (FastAPI) Worker
+  fastapi_ai:
+    build:
+      context: ./ai-service
+    container_name: rag_fastapi_worker
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    ports:
+      - "${AI_SERVICE_PORT}:8000"
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  # Main API Gateway (NestJS)
+  nestjs_gateway:
+    build:
+      context: ./api-gateway
+    container_name: rag_nestjs_gateway
+    environment:
+      - AI_SERVICE_URL=http://fastapi_ai:8000
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    ports:
+      - "${GATEWAY_PORT}:3000"
+    depends_on:
+      - fastapi_ai
+    restart: unless-stopped
+
+volumes:
+  pgdata:
