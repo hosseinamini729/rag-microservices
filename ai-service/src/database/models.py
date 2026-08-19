@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, Text
 from pgvector.sqlalchemy import Vector
-from database.connection import Base
+from src.database.connection import Base
 
 class DocumentChunk(Base):
     __tablename__ = "document_chunks"
