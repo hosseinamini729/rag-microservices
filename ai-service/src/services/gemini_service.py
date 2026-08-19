@@ -16,7 +16,7 @@ async def generate_embedding(text: str) -> list[float]:
         list[float]: A list of floating-point numbers representing the vector.
     """
     response = client.models.embed_content(
-        model='text-embedding-004',
+        model='gemini-embedding-001',
         contents=text,
         config=types.EmbedContentConfig(
             task_type="RETRIEVAL_DOCUMENT"
@@ -39,7 +39,7 @@ async def generate_query_embedding(text: str) -> list[float]:
         list[float]: A list of floating-point numbers representing the query vector.
     """
     response = client.models.embed_content(
-        model='text-embedding-004',
+        model='gemini-embedding-001',
         contents=text,
         config=types.EmbedContentConfig(
             task_type="RETRIEVAL_QUERY"
