@@ -16,5 +16,5 @@ COPY . .
 # Expose the port that the FastAPI application will run on
 EXPOSE 8000
 
-# Command to run the application using Uvicorn
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Command to run the application using Uvicorn (Updated to point to src.main)
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
