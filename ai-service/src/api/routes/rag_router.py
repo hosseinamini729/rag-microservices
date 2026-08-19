@@ -98,7 +98,7 @@ async def ask_rag_system(request: VectorSearchRequest, db: AsyncSession = Depend
         statement = (
             select(DocumentChunk.content, distance_col)
             .order_by(distance_col)
-            .limit(3)
+            .limit(request.limit)
         )
         
         result = await db.execute(statement)
