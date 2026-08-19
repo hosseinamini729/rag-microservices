@@ -4,6 +4,8 @@ from database.connection import engine, Base, get_db
 from database.models import DocumentChunk
 from sqlalchemy.ext.asyncio import AsyncSession
 import contextlib
+from pydantic import BaseModel
+from services.gemini_service import generate_embedding
 
 # ==========================================
 # Lifecycle Events (Startup & Shutdown)
@@ -53,3 +55,52 @@ async def health_check(db: AsyncSession = Depends(get_db)):
         "database": db_status,
         "service": "ai-service"
     }
+
+# ==========================================
+# Pydantic Schemas for Request Validation
+# ==========================================
+class DocumentIngestRequest(BaseModel):
+    """
+    Schema for validating incoming chunks of text before ingestion.
+    """
+    document_id: int
+    content: str
+
+# ==========================================
+# RAG Endpoints
+# ==========================================
+@app.post("/rag/ingest", tags=["RAG"])
+async def ingest_document_chunk(request: DocumentIngestRequest, db: AsyncSession = Depends(get_db)):
+    """
+    Receives a chunk of text, generates its vector embedding using Gemini API,
+    and stores both the raw text and the vector in the PostgreSQL database.
+    """
+    try:
+        # 1. Generate the embedding vector for the text content
+        vector_embedding = await generate_embedding(request.content)
+        
+        # 2. Create a new database record
+        new_chunk = DocumentChunk(
+            document_id=request.document_id,
+            content=request.content,
+            embedding=vector_embedding
+        )
+        
+        # 3. Add to session and commit to the database
+        db.add(new_chunk)
+        await db.commit()
+        await db.refresh(new_chunk)
+        
+        return {
+            "status": "success",
+            "chunk_id": new_chunk.id,
+            "message": "Text chunk successfully vectorized and stored."
+        }
+        
+    except Exception as e:
+        # Rollback the transaction in case of any failure
+        await db.rollback()
+        return {
+            "status": "error", 
+            "message": str(e)
+        }
