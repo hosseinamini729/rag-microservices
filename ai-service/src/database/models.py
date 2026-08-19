@@ -14,4 +14,4 @@ class DocumentChunk(Base):
     content = Column(Text, nullable=False)
     
     # The numerical vector of the text. Gemini models usually have a vector length of 768.
-    embedding = Column(Vector(768))
+    embedding = Column(Vector(3072))
