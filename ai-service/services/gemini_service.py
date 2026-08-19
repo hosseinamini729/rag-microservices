@@ -53,11 +53,10 @@ async def generate_query_embedding(text: str) -> list[float]:
     
     return response['embedding']
 
-
 async def generate_rag_response(query: str, context: list[str]) -> str:
     """
     Generates an answer to the user's query strictly based on the provided context
-    using the Gemini text generation model.
+    using the Gemini 3.1 Flash-Lite text generation model.
     
     Args:
         query (str): The user's original question.
@@ -66,9 +65,9 @@ async def generate_rag_response(query: str, context: list[str]) -> str:
     Returns:
         str: The generated response.
     """
-    # 1. Select the text generation model
-    # 'gemini-1.5-flash' is fast and highly effective for RAG tasks
-    model = genai.GenerativeModel('gemini-1.5-flash')
+    # 1. Select the updated text generation model
+    # 'gemini-3.1-flash-lite' is highly optimized for fast, cost-effective RAG workflows
+    model = genai.GenerativeModel('gemini-3.1-flash-lite')
     
     # 2. Combine all context chunks into a single string
     formatted_context = "\n\n--- DOCUMENT FRAGMENT ---\n\n".join(context)
