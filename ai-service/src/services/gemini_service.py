@@ -1,8 +1,10 @@
-import os
 import google.generativeai as genai
 
-# Fetch the API key from environment variables
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+# Import the centralized settings
+from src.core.config import settings
+
+# Fetch the API key from Pydantic settings
+GEMINI_API_KEY = settings.gemini_api_key
 
 if not GEMINI_API_KEY:
     raise ValueError("CRITICAL: GEMINI_API_KEY environment variable is missing.")

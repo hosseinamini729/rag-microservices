@@ -1,14 +1,16 @@
-import os
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base
 
-# Read the database URL from environment variables set in docker-compose
-DATABASE_URL = os.getenv("DATABASE_URL")
+# Import the centralized settings
+from src.core.config import settings
 
-# Create the database engine asynchronously
+# Read the database URL from Pydantic settings instead of os.getenv
+DATABASE_URL = settings.database_url
+
+# Create the async database engine
 engine = create_async_engine(
     DATABASE_URL, 
-    echo=True, # This option prints SQL logs in the terminal (useful for debugging)
+    echo=True, 
     future=True
 )
 
