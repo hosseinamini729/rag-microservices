@@ -52,3 +52,46 @@ async def generate_query_embedding(text: str) -> list[float]:
     )
     
     return response['embedding']
+
+
+async def generate_rag_response(query: str, context: list[str]) -> str:
+    """
+    Generates an answer to the user's query strictly based on the provided context
+    using the Gemini text generation model.
+    
+    Args:
+        query (str): The user's original question.
+        context (list[str]): A list of relevant text chunks retrieved from the database.
+        
+    Returns:
+        str: The generated response.
+    """
+    # 1. Select the text generation model
+    # 'gemini-1.5-flash' is fast and highly effective for RAG tasks
+    model = genai.GenerativeModel('gemini-1.5-flash')
+    
+    # 2. Combine all context chunks into a single string
+    formatted_context = "\n\n--- DOCUMENT FRAGMENT ---\n\n".join(context)
+    
+    # 3. Construct the RAG prompt
+    prompt = f"""
+    You are a helpful and precise document assistant. 
+    Your task is to answer the user's question based strictly on the provided context documents.
+    
+    Instructions:
+    - If the context does not contain the answer, politely state that you do not know based on the provided documents.
+    - Do not use outside knowledge or hallucinate information.
+    - Be concise and clear in your explanation.
+    
+    CONTEXT DOCUMENTS:
+    {formatted_context}
+    
+    USER QUESTION: 
+    {query}
+    
+    YOUR ANSWER:
+    """
+    
+    # 4. Generate the response
+    response = model.generate_content(prompt)
+    return response.text

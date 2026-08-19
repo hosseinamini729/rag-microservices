@@ -5,7 +5,7 @@ from database.models import DocumentChunk
 from sqlalchemy.ext.asyncio import AsyncSession
 import contextlib
 from pydantic import BaseModel
-from services.gemini_service import generate_embedding, generate_query_embedding
+from services.gemini_service import generate_embedding, generate_query_embedding, generate_rag_response
 
 # ==========================================
 # Lifecycle Events (Startup & Shutdown)
@@ -155,6 +155,60 @@ async def search_similar_chunks(request: VectorSearchRequest, db: AsyncSession =
             "query": request.query,
             "total_results": len(results),
             "results": results
+        }
+        
+    except Exception as e:
+        return {
+            "status": "error",
+            "message": str(e)
+        }
+
+# ==========================================
+# RAG Endpoints (Add to the end of main.py)
+# ==========================================
+@app.post("/rag/ask", tags=["RAG"])
+async def ask_rag_system(request: VectorSearchRequest, db: AsyncSession = Depends(get_db)):
+    """
+    The complete RAG pipeline:
+    1. Vectorizes the user's query.
+    2. Retrieves relevant context from the database.
+    3. Generates a natural language answer using the Gemini LLM.
+    """
+    try:
+        # Step 1: Generate the query embedding
+        query_vector = await generate_query_embedding(request.query)
+        
+        # Step 2: Retrieve relevant context chunks (Top 3 most relevant)
+        distance_col = DocumentChunk.embedding.cosine_distance(query_vector).label("distance")
+        statement = (
+            select(DocumentChunk.content, distance_col)
+            .order_by(distance_col)
+            .limit(3)
+        )
+        
+        result = await db.execute(statement)
+        rows = result.all()
+        
+        # Check if any relevant documents were found
+        if not rows:
+            return {
+                "status": "success",
+                "query": request.query,
+                "answer": "I do not have enough information in my database to answer this question.",
+                "sources_used": 0
+            }
+        
+        # Extract just the text content for the LLM
+        context_chunks = [chunk_content for chunk_content, distance in rows]
+        
+        # Step 3: Generate the final answer using Gemini LLM
+        final_answer = await generate_rag_response(request.query, context_chunks)
+        
+        return {
+            "status": "success",
+            "query": request.query,
+            "answer": final_answer,
+            "sources_used": len(context_chunks)
         }
         
     except Exception as e:
