@@ -1,20 +1,26 @@
-# Use the official Node.js 24 Alpine image for a lightweight footprint
+# Use lightweight Node 24
 FROM node:24-alpine
 
 # Set the working directory inside the container
-WORKDIR /app
+WORKDIR /usr/src/app
 
-# Copy the package.json and yarn.lock files first to leverage Docker cache
+# Copy dependency files
 COPY package.json yarn.lock ./
 
-# Install dependencies using yarn
-RUN yarn install
+# Install all packages
+RUN yarn install --frozen-lockfile
 
-# Copy the rest of the application code
+# Copy all project code into the container
 COPY . .
 
-# Expose port 3000 for the API Gateway
+# Generate Prisma client (since the output is configured in the src folder, this step is required)
+RUN npx prisma generate
+
+# Build the NestJS project
+RUN yarn build
+
+# Expose port 3000
 EXPOSE 3000
 
-# Start the application in development mode with live reload
-CMD ["yarn", "run", "start"]
+# Command to run the server in production mode
+CMD ["sh", "-c", "npx prisma db push --accept-data-loss && node dist/src/main.js"]
