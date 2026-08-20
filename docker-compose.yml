@@ -28,18 +28,27 @@ services:
     restart: unless-stopped
 
   # Main API Gateway (NestJS)
-  nestjs_gateway:
+  api-gateway:
     build:
       context: ./api-gateway
-    container_name: rag_nestjs_gateway
-    environment:
-      - AI_SERVICE_URL=http://fastapi_ai:8000
-      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      dockerfile: Dockerfile
+    container_name: nest_api_gateway
+    restart: always
     ports:
-      - "${GATEWAY_PORT}:3000"
+      - "3000:3000"
+    volumes:
+      # Map the local code to the container for live reload
+      - ./api-gateway:/app
+      # Prevent local node_modules from overriding the container's modules
+      - /app/node_modules
+    environment:
+      # The database URL for future NestJS TypeORM/Prisma connections
+      - DATABASE_URL=postgresql://user:password@postgres:5432/rag_db
+      # The internal network URL to reach the Python AI service
+      - AI_SERVICE_URL=http://fastapi_ai:8000
     depends_on:
+      - postgres
       - fastapi_ai
-    restart: unless-stopped
 
 volumes:
   pgdata:
