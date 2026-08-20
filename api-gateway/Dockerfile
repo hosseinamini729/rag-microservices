@@ -17,4 +17,4 @@ COPY . .
 EXPOSE 3000
 
 # Start the application in development mode with live reload
-CMD ["yarn", "run", "start:dev"]
+CMD ["yarn", "run", "start"]
