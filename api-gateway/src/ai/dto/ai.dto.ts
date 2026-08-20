@@ -2,11 +2,13 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsInt, IsNotEmpty, IsOptional, IsString, Min } from 'class-validator';
 
 export class IngestDocumentDto {
-  @ApiProperty({ example: 1, description: 'Main document ID' })
-  @IsInt()
-  @Min(1)
-  @IsNotEmpty()
-  documentId!: number;
+  @ApiPropertyOptional({
+    example: 'Next.js Guide',
+    description: 'Optional title for the document',
+  })
+  @IsOptional()
+  @IsString()
+  title?: string;
 
   @ApiProperty({
     example: 'NestJS is great...',

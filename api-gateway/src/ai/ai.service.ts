@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../prisma/prisma.service';
 import { catchError, firstValueFrom } from 'rxjs';
 
 @Injectable()
@@ -15,24 +16,40 @@ export class AiService {
   constructor(
     private readonly httpService: HttpService,
     private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
   ) {
     this.aiServiceUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
   }
 
-  async ingestDocument(documentId: number, content: string) {
-    const url = `${this.aiServiceUrl}/rag/ingest`;
+  async ingestDocument(content: string, title?: string) {
+    // 1. First we save the document in our own PostgreSQL database (Gateway)
+    const document = await this.prisma.document.create({
+      data: {
+        title,
+        content,
+      },
+    });
 
+    this.logger.log(`Document saved in DB with ID: ${document.id}`);
+
+    // 2. Now we send the database-generated ID along with the content to Python
+    const url = `${this.aiServiceUrl}/rag/ingest`;
     const { data } = await firstValueFrom(
-      this.httpService.post(url, { document_id: documentId, content }).pipe(
+      this.httpService.post(url, { document_id: document.id, content }).pipe(
         catchError((error) => {
-          this.logger.error(`Failed to ingest document: ${error.message}`);
+          this.logger.error(`Failed to ingest in AI Service: ${error.message}`);
           throw new InternalServerErrorException(
             'Error communicating with AI Service',
           );
         }),
       ),
     );
-    return data;
+
+    // 3. Finally, we return both the database info and the AI result to the client
+    return {
+      document,
+      ai_status: data,
+    };
   }
 
   async askQuestion(query: string, limit: number = 3) {

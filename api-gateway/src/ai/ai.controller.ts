@@ -3,19 +3,22 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AiService } from './ai.service';
 import { AskQuestionDto, IngestDocumentDto } from './dto/ai.dto';
 
-@ApiTags('AI Operations') // Category in Swagger
+@ApiTags('AI Operations')
 @Controller('ai')
 export class AiController {
   constructor(private readonly aiService: AiService) {}
 
   @Post('ingest')
-  @ApiOperation({ summary: 'Ingest and vectorize a text chunk' })
+  @ApiOperation({
+    summary:
+      'Save document in database and send to AI service for vectorization',
+  })
   @ApiResponse({
     status: 201,
-    description: 'Text successfully processed and stored.',
+    description: 'Document successfully saved and processed.',
   })
   async ingestDocument(@Body() body: IngestDocumentDto) {
-    return this.aiService.ingestDocument(body.documentId, body.content);
+    return this.aiService.ingestDocument(body.content, body.title);
   }
 
   @Post('ask')
