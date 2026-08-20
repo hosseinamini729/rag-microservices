@@ -67,4 +67,12 @@ export class AiService {
     );
     return data;
   }
+
+  async getAllDocuments() {
+    return this.prisma.document.findMany({
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+  }
 }

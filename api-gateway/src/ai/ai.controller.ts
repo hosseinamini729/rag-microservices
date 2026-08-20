@@ -1,4 +1,5 @@
-import { Body, Controller, Post } from '@nestjs/common';
+// Add the Get decorator to the imports
+import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AiService } from './ai.service';
 import { AskQuestionDto, IngestDocumentDto } from './dto/ai.dto';
@@ -28,5 +29,16 @@ export class AiController {
   @ApiResponse({ status: 201, description: 'Answer successfully generated.' })
   async askQuestion(@Body() body: AskQuestionDto) {
     return this.aiService.askQuestion(body.query, body.limit || 3);
+  }
+
+  // Add a new endpoint to get the list of documents
+  @Get('documents')
+  @ApiOperation({ summary: 'Retrieve the list of all stored documents' })
+  @ApiResponse({
+    status: 200,
+    description: 'Document list successfully retrieved.',
+  })
+  async getAllDocuments() {
+    return this.aiService.getAllDocuments();
   }
 }
