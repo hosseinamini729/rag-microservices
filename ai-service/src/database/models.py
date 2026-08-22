@@ -8,8 +8,8 @@ class DocumentChunk(Base):
     id = Column(Integer, primary_key=True, index=True)
     
     # The ID of the document this text chunk belongs to (will be linked to the documents table in NestJS later)
-    document_id = Column(Integer, ForeignKey("documents.id", ondelete="CASCADE"), nullable=False)
-    
+    document_id = Column(Integer, index=True, nullable=False)
+
     # The chunked text content
     content = Column(Text, nullable=False)
     
