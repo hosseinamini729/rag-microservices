@@ -1,5 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsNotEmpty, IsOptional, IsString, Min } from 'class-validator';
+import {
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class IngestDocumentDto {
   @ApiPropertyOptional({
@@ -36,5 +43,6 @@ export class AskQuestionDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(20)
   limit?: number;
 }

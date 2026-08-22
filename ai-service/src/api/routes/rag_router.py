@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from src.database.connection import get_db
 from src.database.models import DocumentChunk
+from src.services.chunking_service import chunk_text
 from src.schemas.rag_schemas import (
     DocumentIngestRequest, 
     VectorSearchRequest, 
@@ -22,30 +23,32 @@ router = APIRouter(prefix="/rag", tags=["RAG API"])
 @router.post("/ingest", response_model=dict)
 async def ingest_document_chunk(request: DocumentIngestRequest, db: AsyncSession = Depends(get_db)):
     """
-    Receives a text chunk, generates its vector embedding using Gemini API,
-    and stores both the raw text and the vector in the PostgreSQL database.
+    Splits a document into chunks, generates vector embeddings, and stores them in the database.
     """
+    text_chunks = chunk_text(request.content)
+    if not text_chunks:
+        raise HTTPException(status_code=400, detail="Empty content, nothing to ingest.")
+
+    created_chunks = []
     try:
-        vector_embedding = await generate_embedding(request.content)
-        
-        new_chunk = DocumentChunk(
-            document_id=request.document_id,
-            content=request.content,
-            embedding=vector_embedding
-        )
-        
-        db.add(new_chunk)
+        for piece in text_chunks:
+            vector_embedding = await generate_embedding(piece)
+            new_chunk = DocumentChunk(
+                document_id=request.document_id,
+                content=piece,
+                embedding=vector_embedding,
+            )
+            db.add(new_chunk)
+            created_chunks.append(new_chunk)
         await db.commit()
-        await db.refresh(new_chunk)
-        
         return {
             "status": "success",
-            "chunk_id": new_chunk.id,
-            "message": "Text chunk successfully vectorized and stored."
+            "chunks_created": len(created_chunks),
+            "message": f"{len(created_chunks)} chunk(s) vectorized and stored.",
         }
     except Exception as e:
         await db.rollback()
-        return {"status": "error", "message": str(e)}
+        raise HTTPException(status_code=502, detail=f"Embedding/storage failed: {e}")
 
 @router.post("/search", response_model=VectorSearchResponse)
 async def search_similar_chunks(request: VectorSearchRequest, db: AsyncSession = Depends(get_db)):

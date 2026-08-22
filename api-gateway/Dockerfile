@@ -23,4 +23,4 @@ RUN yarn build
 EXPOSE 3000
 
 # Command to run the server in production mode
-CMD ["sh", "-c", "npx prisma db push --accept-data-loss && node dist/src/main.js"]
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/src/main.js"]

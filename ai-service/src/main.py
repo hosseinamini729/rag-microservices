@@ -11,14 +11,11 @@ from src.api.routes import rag_router
 # ==========================================
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI):
-    # On Startup: Ensure pgvector extension and tables exist
     async with engine.begin() as conn:
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-        await conn.run_sync(Base.metadata.create_all)
     yield
-    # On Shutdown: Close database connections
     await engine.dispose()
-
+    
 # ==========================================
 # Initialize FastAPI Application
 # ==========================================

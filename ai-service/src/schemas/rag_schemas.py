@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional
 
 class DocumentIngestRequest(BaseModel):
@@ -12,8 +12,8 @@ class VectorSearchRequest(BaseModel):
     """
     Schema for validating user search queries for semantic retrieval.
     """
-    query: str
-    limit: int = 4
+    query: str = Field(..., min_length=1)
+    limit: int = Field(default=4, ge=1, le=50)
 
 class SearchResultItem(BaseModel):
     """

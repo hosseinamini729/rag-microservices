@@ -34,22 +34,19 @@ export class AiService {
 
     // 2. Now we send the database-generated ID along with the content to Python
     const url = `${this.aiServiceUrl}/rag/ingest`;
-    const { data } = await firstValueFrom(
-      this.httpService.post(url, { document_id: document.id, content }).pipe(
-        catchError((error) => {
-          this.logger.error(`Failed to ingest in AI Service: ${error.message}`);
-          throw new InternalServerErrorException(
-            'Error communicating with AI Service',
-          );
-        }),
-      ),
-    );
-
-    // 3. Finally, we return both the database info and the AI result to the client
-    return {
-      document,
-      ai_status: data,
-    };
+    try {
+      const { data } = await firstValueFrom(
+        this.httpService.post(url, { document_id: document.id, content }),
+      );
+      // 3. Finally, we return both the database info and the AI result to the client
+      return { document, ai_status: data };
+    } catch (error: any) {
+      await this.prisma.document.delete({ where: { id: document.id } });
+      this.logger.error(`Failed to ingest in AI Service: ${error.message}`);
+      throw new InternalServerErrorException(
+        'Error communicating with AI Service; document rolled back.',
+      );
+    }
   }
 
   async askQuestion(query: string, limit: number = 3) {
